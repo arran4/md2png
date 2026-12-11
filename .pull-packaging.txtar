@@ -1,0 +1,14 @@
+-- config.json --
+{
+  "license": "MIT",
+  "targets": {
+    "cask": {},
+    "arch": {},
+    "nix": {},
+    "ebuild-binary": {
+      "category": "app-text"
+    }
+  }
+}
+-- adoption-blockers.txt --
+GoReleaser declares capitalised Linux/macOS assets, 386 and ARMv6/v7; validate platform decoding and ARM selection, executable and runtime fonts. Wire draft attachment and retire existing overlay updater after verification.
