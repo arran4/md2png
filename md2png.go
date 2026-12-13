@@ -785,47 +785,58 @@ func scaleImageToWidth(img image.Image, maxWidth int) image.Image {
 	return scaleImage(img, maxWidth, height)
 }
 
-func computeImageDimensions(origW, origH int, reqW, reqH int, hasW, hasH bool, allowUpscale bool, maxAllowedW int, policy ImagePolicy) (int, int) {
-	if origW <= 0 || origH <= 0 {
-		return origW, origH
+// imageDimensionRequest keeps source geometry, authored size presence and
+// rendering limits together. Presence is independent of the requested value.
+type imageDimensionRequest struct {
+	OriginalWidth, OriginalHeight   int
+	RequestedWidth, RequestedHeight int
+	HasWidth, HasHeight             bool
+	AllowUpscale                    bool
+	AvailableWidth                  int
+	Policy                          ImagePolicy
+}
+
+func computeImageDimensions(request imageDimensionRequest) (int, int) {
+	if request.OriginalWidth <= 0 || request.OriginalHeight <= 0 {
+		return request.OriginalWidth, request.OriginalHeight
 	}
 
-	targetW := origW
-	targetH := origH
+	targetW := request.OriginalWidth
+	targetH := request.OriginalHeight
 
-	if hasW && hasH {
-		targetW = reqW
-		targetH = reqH
-	} else if hasW {
-		targetW = reqW
-		targetH = int(math.Round(float64(origH) * float64(targetW) / float64(origW)))
+	if request.HasWidth && request.HasHeight {
+		targetW = request.RequestedWidth
+		targetH = request.RequestedHeight
+	} else if request.HasWidth {
+		targetW = request.RequestedWidth
+		targetH = int(math.Round(float64(request.OriginalHeight) * float64(targetW) / float64(request.OriginalWidth)))
 		if targetH < 1 {
 			targetH = 1
 		}
-	} else if hasH {
-		targetH = reqH
-		targetW = int(math.Round(float64(origW) * float64(targetH) / float64(origH)))
+	} else if request.HasHeight {
+		targetH = request.RequestedHeight
+		targetW = int(math.Round(float64(request.OriginalWidth) * float64(targetH) / float64(request.OriginalHeight)))
 		if targetW < 1 {
 			targetW = 1
 		}
 	}
 
 	// Never upscale by default unless explicitly requested:
-	if !allowUpscale {
-		if !hasW && !hasH {
-			if targetW > origW {
-				targetW = origW
+	if !request.AllowUpscale {
+		if !request.HasWidth && !request.HasHeight {
+			if targetW > request.OriginalWidth {
+				targetW = request.OriginalWidth
 			}
-			if targetH > origH {
-				targetH = origH
+			if targetH > request.OriginalHeight {
+				targetH = request.OriginalHeight
 			}
 		}
 	}
 
 	// Clamp to available content width:
-	if maxAllowedW > 0 && targetW > maxAllowedW {
-		scale := float64(maxAllowedW) / float64(targetW)
-		targetW = maxAllowedW
+	if request.AvailableWidth > 0 && targetW > request.AvailableWidth {
+		scale := float64(request.AvailableWidth) / float64(targetW)
+		targetW = request.AvailableWidth
 		targetH = int(math.Round(float64(targetH) * scale))
 		if targetH < 1 {
 			targetH = 1
@@ -833,24 +844,24 @@ func computeImageDimensions(origW, origH int, reqW, reqH int, hasW, hasH bool, a
 	}
 
 	// Clamp to ImagePolicy limits:
-	if policy.MaxImageWidth > 0 && targetW > policy.MaxImageWidth {
-		scale := float64(policy.MaxImageWidth) / float64(targetW)
-		targetW = policy.MaxImageWidth
+	if request.Policy.MaxImageWidth > 0 && targetW > request.Policy.MaxImageWidth {
+		scale := float64(request.Policy.MaxImageWidth) / float64(targetW)
+		targetW = request.Policy.MaxImageWidth
 		targetH = int(math.Round(float64(targetH) * scale))
 		if targetH < 1 {
 			targetH = 1
 		}
 	}
-	if policy.MaxImageHeight > 0 && targetH > policy.MaxImageHeight {
-		scale := float64(policy.MaxImageHeight) / float64(targetH)
-		targetH = policy.MaxImageHeight
+	if request.Policy.MaxImageHeight > 0 && targetH > request.Policy.MaxImageHeight {
+		scale := float64(request.Policy.MaxImageHeight) / float64(targetH)
+		targetH = request.Policy.MaxImageHeight
 		targetW = int(math.Round(float64(targetW) * scale))
 		if targetW < 1 {
 			targetW = 1
 		}
 	}
-	if policy.MaxImagePixels > 0 && targetW > 0 && targetH > 0 {
-		maxPix := int64(policy.MaxImagePixels)
+	if request.Policy.MaxImagePixels > 0 && targetW > 0 && targetH > 0 {
+		maxPix := int64(request.Policy.MaxImagePixels)
 		if int64(targetW)*int64(targetH) > maxPix {
 			scale := math.Sqrt(float64(maxPix) / float64(int64(targetW)*int64(targetH)))
 			targetW = int(float64(targetW) * scale)
@@ -1121,7 +1132,14 @@ func (r *renderer) resolveImageDimensionsAndAlignment(imgNode *ast.Image, img im
 		availContentW = r.c.w
 	}
 
-	targetW, targetH := computeImageDimensions(origW, origH, reqW, reqH, hasW, hasH, allowUpscale, availContentW, r.imagePolicy)
+	targetW, targetH := computeImageDimensions(imageDimensionRequest{
+		OriginalWidth: origW, OriginalHeight: origH,
+		RequestedWidth: reqW, RequestedHeight: reqH,
+		HasWidth: hasW, HasHeight: hasH,
+		AllowUpscale:   allowUpscale,
+		AvailableWidth: availContentW,
+		Policy:         r.imagePolicy,
+	})
 	return targetW, targetH, align
 }
 
