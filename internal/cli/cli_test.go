@@ -237,7 +237,7 @@ func TestConvertCommandArgsToRenderOptions_TypeSwitchedStruct(t *testing.T) {
 	})
 	t.Run("typed struct with explicit false and zero", func(t *testing.T) {
 		got, err := ConvertCommandArgsToRenderOptions(CommandRenderArgs{
-			Margin: ptrInt(0),
+			Margin:        ptrInt(0),
 			TableFitWidth: ptrBool(false),
 			FootnoteLinks: ptrBool(false),
 		})
@@ -266,5 +266,37 @@ func TestConvertCommandArgsToRenderOptions_TypeSwitchedStruct(t *testing.T) {
 				t.Fatalf("expected unsupported option error for %T", option)
 			}
 		})
+	}
+}
+
+func TestTypedRenderOptionsOrderAndPresence(t *testing.T) {
+	a, err := resolveCommandArgs(Width(900), Margin(4), Width(320), Margin(0),
+		FootnoteLinks(true), FootnoteLinks(false), Theme("dark"), ThemeFile(""), Transparent(true), Transparent(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *a.Width != 320 || *a.Margin != 0 || *a.FootnoteLinks || *a.Transparent || *a.ThemeFile != "" || *a.Theme != "dark" {
+		t.Fatalf("lost option values: %+v", a)
+	}
+	absent, err := resolveCommandArgs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if absent.Margin != nil || absent.Pt != nil || absent.FootnoteLinks != nil || absent.ThemeFile != nil {
+		t.Fatal("absent options became present")
+	}
+	a, err = resolveCommandArgs(Width(900), CommandRenderArgs{Margin: ptr(2)}, Width(320))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *a.Width != 320 || *a.Margin != 2 {
+		t.Fatal("complete aggregate/individual order lost")
+	}
+	a, err = resolveCommandArgs(Margin(0), CommandRenderArgs{Width: ptr(320)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Margin != nil || *a.Width != 320 {
+		t.Fatal("complete aggregate did not replace individual flags")
 	}
 }

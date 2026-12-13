@@ -171,7 +171,11 @@ func TestMd2png_Integration(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(tempDir, tc.outName)
-			err := Md2png(&inPath, &outPath, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, tc.formatFlag, nil, nil, nil, nil, nil)
+			formatValue := ""
+			if tc.formatFlag != nil {
+				formatValue = *tc.formatFlag
+			}
+			err := Md2png(In(inPath), Out(outPath), Format(formatValue))
 			if (err != nil) != tc.wantErr {
 				t.Errorf("Md2png() error = %v, wantErr %v", err, tc.wantErr)
 			}
@@ -208,7 +212,7 @@ func TestMd2png_StdoutFormats(t *testing.T) {
 		t.Run(tc.format, func(t *testing.T) {
 			outArg := "-"
 			output, err := captureStdout(t, func() error {
-				return Md2png(&inPath, &outArg, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr(tc.format), nil, nil, nil, nil, nil)
+				return Md2png(In(inPath), Out(outArg), Format(tc.format))
 			})
 			if err != nil {
 				t.Fatalf("Md2png() error = %v", err)
@@ -233,7 +237,7 @@ func TestMd2png_PreserveDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := Md2png(&inPath, &outPath, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr("jpeg"), nil, nil, nil, nil, nil)
+	err := Md2png(In(inPath), Out(outPath), Format("jpeg"))
 	if err == nil {
 		t.Fatal("expected error but got nil")
 	}
@@ -340,7 +344,7 @@ func TestRunMd2png_InjectedStreams(t *testing.T) {
 	stdin := strings.NewReader("# Injected Stdin test\n")
 	var stdout, stderr bytes.Buffer
 	outArg := "-"
-	err := RunMd2png(stdin, &stdout, &stderr, nil, &outArg, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr("png"), nil, nil, nil, nil, nil, nil, nil)
+	err := RunMd2png(stdin, &stdout, &stderr, Out(outArg), Format("png"))
 	if err != nil {
 		t.Fatalf("RunMd2png() error = %v", err)
 	}
@@ -373,7 +377,7 @@ func TestMd2png_StdinToStdout(t *testing.T) {
 
 	outArg := "-"
 	output, err := captureStdout(t, func() error {
-		return Md2png(nil, &outArg, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr("png"), nil, nil, nil, nil, nil)
+		return Md2png(Out(outArg), Format("png"))
 	})
 	if err != nil {
 		t.Fatalf("Md2png() error = %v", err)
@@ -388,7 +392,7 @@ func TestMd2pngStrict(t *testing.T) {
 	inPath := filepath.Join(t.TempDir(), "in.md")
 	mustWriteFile(t, inPath, []byte("![missing](missing.png)"), 0o644)
 
-	err := Md2png(&inPath, &outPath, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr(true), nil, nil, nil, nil)
+	err := Md2png(In(inPath), Out(outPath), Strict(true))
 	if err == nil {
 		t.Fatal("Expected error with strict mode, got nil")
 	}
@@ -404,7 +408,7 @@ func TestMd2pngCLIStdoutStderr(t *testing.T) {
 
 	outPath := "-"
 	outBytes, errBytes, err := captureStdoutStderr(t, func() error {
-		return Md2png(&inPath, &outPath, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr("png"), ptr(false), nil, nil, nil, nil)
+		return Md2png(In(inPath), Out(outPath), Format("png"), Strict(false))
 	})
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
@@ -422,7 +426,7 @@ func TestMd2pngCLIStdoutStderr(t *testing.T) {
 
 	// Strict failure produces no stdout image but retains a diagnostic on stderr.
 	outBytesStrict, errBytesStrict, errStrict := captureStdoutStderr(t, func() error {
-		return Md2png(&inPath, &outPath, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ptr("png"), ptr(true), nil, nil, nil, nil)
+		return Md2png(In(inPath), Out(outPath), Format("png"), Strict(true))
 	})
 	if errStrict == nil {
 		t.Fatalf("Expected error in strict mode")
@@ -506,7 +510,7 @@ func TestMd2pngTableFitWidthCommand(t *testing.T) {
 	margin := 10
 	tableFit := true
 
-	err := Md2png(&inPath, &outPath, &width, &margin, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &format, nil, &tableFit, nil, nil, nil)
+	err := Md2png(In(inPath), Out(outPath), Width(width), Margin(margin), Format(format), TableFitWidth(tableFit))
 	if err != nil {
 		t.Fatalf("Md2png command failed: %v", err)
 	}
@@ -527,3 +531,21 @@ func TestMd2pngTableFitWidthCommand(t *testing.T) {
 		t.Fatalf("CLI output width %d did not match library render width %d", cmdWidth, libWidth)
 	}
 }
+
+func TestRunMd2pngSVGInjectedWriter(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if err := RunMd2png(strings.NewReader("# Injected SVG"), &stdout, &stderr, Out("-"), Format("svg")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "<svg") || !strings.Contains(stdout.String(), "Injected SVG") {
+		t.Fatalf("missing SVG in injected writer: %s", &stdout)
+	}
+	writeErr := errors.New("writer failed")
+	if err := RunMd2png(strings.NewReader("# SVG"), failingWriter{writeErr}, &stderr, Out("-"), Format("svg")); !errors.Is(err, writeErr) {
+		t.Fatalf("writer error = %v", err)
+	}
+}
+
+type failingWriter struct{ err error }
+
+func (w failingWriter) Write([]byte) (int, error) { return 0, w.err }

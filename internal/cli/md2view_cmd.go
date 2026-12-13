@@ -22,30 +22,36 @@ import (
 )
 
 // Md2view is a subcommand md2view that provides a GUI viewer for Markdown
-func Md2view(
-	in *string, // flag: --in Input Markdown file (default: stdin if empty)
-	width *int, // flag: --width Output image width in pixels (0 for default)
-	margin *int, // flag: --margin Margin in pixels (0 for default)
-	pt *float64, // flag: --pt Base font size in points (paragraph) (0 for default)
-	theme *string, // flag: --theme Theme: light|dark (default: "light")
-	themeFile *string, // flag: --theme-file Path to CSS theme file
-	transparent *bool, // flag: --transparent Explicit transparent page background
-	fontRegular *string, // flag: --font Path to TTF for regular text (optional; default Go Regular)
-	fontBold *string, // flag: --fontbold Path to TTF for bold text (optional; default Go Bold)
-	fontMono *string, // flag: --fontmono Path to TTF for mono/code (optional; default Go Mono)
-	fontItalic *string, // flag: --fontitalic Path to TTF for italic text (optional; default Go Italic)
-	fontBoldItalic *string, // flag: --fontbolditalic Path to TTF for bold italic text (optional; default Go Bold Italic)
-	fontFallback *string, // flag: --font-fallback Comma separated paths to fallback TTF/OTF fonts
-	footnoteLinks *bool, // flag: --footnote-links Add footnotes for link destinations (default: true)
-	footnoteImages *bool, // flag: --footnote-images Add footnotes for image destinations (default: false)
-	maxHeight *int, // flag: --max-height Maximum output height in pixels (0 for default)
-	tableFitWidth *bool, // flag: --table-fit-width Expand canvas width to fit tables
-	disableHighlighting *bool, // flag: --disable-highlighting Disable syntax highlighting
-	codeTabWidth *int, // flag: --code-tab-width Tab width in code blocks (default: 4)
-	footnoteOrder *string, // flag: --footnote-order Ordering of authored vs link footnotes
-	args ...string, // arg: [args]
-) error {
-	var err error
+//
+// Flags:
+//
+//	in: (as: In) --in Input Markdown file (empty reads stdin)
+//	width: (as: Width) --width Output image width in pixels (0 for default)
+//	margin: (as: Margin) --margin Margin in pixels (0 for default)
+//	pt: (as: Pt) --pt Base font size in points (paragraph) (0 for default)
+//	theme: (as: Theme) --theme Theme: light|dark (application default light)
+//	themeFile: (as: ThemeFile) --theme-file Path to CSS theme file
+//	transparent: (as: Transparent) --transparent Explicit transparent page background
+//	fontRegular: (as: FontRegular) --font Path to TTF for regular text (optional font: Go Regular)
+//	fontBold: (as: FontBold) --fontbold Path to TTF for bold text (optional font: Go Bold)
+//	fontMono: (as: FontMono) --fontmono Path to TTF for mono/code (optional font: Go Mono)
+//	fontItalic: (as: FontItalic) --fontitalic Path to TTF for italic text (optional font: Go Italic)
+//	fontBoldItalic: (as: FontBoldItalic) --fontbolditalic Path to TTF for bold italic text (optional font: Go Bold Italic)
+//	fontFallback: (as: FontFallback) --font-fallback Comma separated paths to fallback TTF/OTF fonts
+//	footnoteLinks: (as: FootnoteLinks) --footnote-links Add footnotes for link destinations (application default true)
+//	footnoteImages: (as: FootnoteImages) --footnote-images Add footnotes for image destinations (application default false)
+//	maxHeight: (as: MaxHeight) --max-height Maximum output height in pixels (0 for default)
+//	tableFitWidth: (as: TableFitWidth) --table-fit-width Expand canvas width to fit tables
+//	disableHighlighting: (as: DisableHighlighting) --disable-highlighting Disable syntax highlighting
+//	codeTabWidth: (as: CodeTabWidth) --code-tab-width Tab width in code blocks (application default 4)
+//	footnoteOrder: (as: FootnoteOrder) --footnote-order Ordering of authored vs link footnotes
+//	opts: ... Input Markdown files and/or directories
+func Md2view(options ...any) error {
+	a, err := resolveCommandArgs(options...)
+	if err != nil {
+		return err
+	}
+	in, args := a.in, a.inputs
 	var data []byte
 	var baseDir string
 
@@ -84,28 +90,8 @@ func Md2view(
 		return err
 	}
 
-	opts, err := ConvertCommandArgsToRenderOptions(CommandRenderArgs{
-		Width: width,
-		Margin: margin,
-		Pt: pt,
-		Theme: theme,
-		ThemeFile: themeFile,
-		Transparent: transparent,
-		FontRegular: fontRegular,
-		FontBold: fontBold,
-		FontMono: fontMono,
-		FontItalic: fontItalic,
-		FontBoldItalic: fontBoldItalic,
-		FontFallback: fontFallback,
-		FootnoteLinks: footnoteLinks,
-		FootnoteImages: footnoteImages,
-		MaxHeight: maxHeight,
-		TableFitWidth: tableFitWidth,
-		DisableHighlighting: disableHighlighting,
-		CodeTabWidth: codeTabWidth,
-		FootnoteOrder: footnoteOrder,
-		BaseDir: baseDir,
-	})
+	a.BaseDir = baseDir
+	opts, err := convertCommandRenderArgs(a.CommandRenderArgs)
 	if err != nil {
 		return err
 	}
