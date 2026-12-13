@@ -105,7 +105,8 @@ func RunBatch(stdout, stderr io.Writer, options ...any) error {
 	}
 
 	// Validate render options once upfront before starting workers
-	if _, err := convertCommandRenderArgs(a.CommandRenderArgs); err != nil {
+	resolved, err := convertCommandRenderArgs(a.CommandRenderArgs)
+	if err != nil {
 		return fmt.Errorf("md2png batch: option error: %w", err)
 	}
 
@@ -133,18 +134,19 @@ func RunBatch(stdout, stderr io.Writer, options ...any) error {
 	var taskErrors []string
 	var abort bool
 
+	// Diagnostic writers supplied by callers (for example bytes.Buffer) need
+	// serialization even though each worker has independent rendering state.
+	workerStderr := stderr
+	if stderr != nil {
+		workerStderr = &synchronizedWriter{Writer: stderr}
+	}
+
 	for i := 0; i < numWorkers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			workerOpts, err := convertCommandRenderArgs(a.CommandRenderArgs)
-			if err != nil {
-				errMu.Lock()
-				taskErrors = append(taskErrors, fmt.Sprintf("options: %v", err))
-				abort = true
-				errMu.Unlock()
-				return
-			}
+			workerOpts := resolved
+			workerOpts.Fonts = workerFonts(resolved.Fonts)
 			for task := range taskCh {
 				errMu.Lock()
 				if abort && !shouldContinue {
@@ -153,7 +155,7 @@ func RunBatch(stdout, stderr io.Writer, options ...any) error {
 				}
 				errMu.Unlock()
 
-				taskErr := renderBatchTask(task, workerOpts, resolvedFormat, stderr)
+				taskErr := renderBatchTask(task, workerOpts, resolvedFormat, workerStderr)
 				if taskErr != nil {
 					errMu.Lock()
 					taskErrors = append(taskErrors, fmt.Sprintf("%s: %v", task.InputPath, taskErr))
@@ -294,4 +296,34 @@ func renderBatchTask(task BatchTask, baseOpts md2png.RenderOptions, format strin
 	}
 
 	return encodeToFile(task.OutputPath, res.Image, format)
+}
+
+// workerFonts shares only immutable parsed fonts. opentype.Face is mutable;
+// even the mutex around FontAndFace's face map does not protect face use.
+// Fresh FontAndFace values start with empty caches, and the renderer lazily
+// creates faces from SFNT at each requested size. CLI fonts always have SFNT.
+func workerFonts(source md2png.Fonts) md2png.Fonts {
+	fallbacks := make([]*md2png.FontAndFace, len(source.Fallbacks))
+	for i, f := range source.Fallbacks {
+		fallbacks[i] = &md2png.FontAndFace{Font: f.Font, SFNT: f.SFNT}
+	}
+	clone := func(f *md2png.FontAndFace) *md2png.FontAndFace {
+		return &md2png.FontAndFace{Font: f.Font, SFNT: f.SFNT, Fallbacks: fallbacks}
+	}
+	return md2png.Fonts{
+		Regular: clone(source.Regular), Bold: clone(source.Bold),
+		Mono: clone(source.Mono), Italic: clone(source.Italic),
+		BoldItalic: clone(source.BoldItalic), Fallbacks: fallbacks,
+	}
+}
+
+type synchronizedWriter struct {
+	io.Writer
+	mu sync.Mutex
+}
+
+func (w *synchronizedWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.Writer.Write(p)
 }
