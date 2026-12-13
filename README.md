@@ -111,6 +111,19 @@ echo "# Hello\nThis came from stdin!" | ./md2png --out hello.png
 
 ---
 
+Batch rendering accepts files or directories, with flags before or after filenames:
+
+```bash
+./md2png --width 1200 batch docs/ --format png --concurrency 4 --out-dir dist
+```
+
+Rendering flags such as `--width`, `--theme`, and `--font` are inherited by
+`batch`. Put batch's `--format` after `batch`; root-only flags such as `--in`
+and `--out` are rejected on the batch route. Repeated scalar flags use the last
+value. Use `--` to treat all following tokens as filenames, including names
+starting with `-`. The root renderer takes its input through `--in` or stdin
+and rejects positional arguments. The viewer also accepts a positional filename.
+
 ## md2view usage
 
 `md2view` is a GUI viewer for Markdown. It supports the same flags as `md2png` for theming, fonts, width, and margins, but renders the Markdown in a zoomable, pannable desktop window instead of saving it to an image.

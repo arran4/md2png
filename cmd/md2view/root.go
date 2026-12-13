@@ -76,27 +76,27 @@ type RootCmd struct {
 	Stdin               io.Reader
 	Stdout              io.Writer
 	Stderr              io.Writer
-	in                  *string
-	width               *int
-	margin              *int
-	pt                  *float64
-	theme               *string
-	themeFile           *string
-	transparent         *bool
-	fontRegular         *string
-	fontBold            *string
-	fontMono            *string
-	fontItalic          *string
-	fontBoldItalic      *string
-	fontFallback        *string
-	footnoteLinks       *bool
-	footnoteImages      *bool
-	maxHeight           *int
-	tableFitWidth       *bool
-	disableHighlighting *bool
-	codeTabWidth        *int
-	footnoteOrder       *string
-	args                []string
+	options             []any
+	in                  cli.In
+	width               cli.Width
+	margin              cli.Margin
+	pt                  cli.Pt
+	theme               cli.Theme
+	themeFile           cli.ThemeFile
+	transparent         cli.Transparent
+	fontRegular         cli.FontRegular
+	fontBold            cli.FontBold
+	fontMono            cli.FontMono
+	fontItalic          cli.FontItalic
+	fontBoldItalic      cli.FontBoldItalic
+	fontFallback        cli.FontFallback
+	footnoteLinks       cli.FootnoteLinks
+	footnoteImages      cli.FootnoteImages
+	maxHeight           cli.MaxHeight
+	tableFitWidth       cli.TableFitWidth
+	disableHighlighting cli.DisableHighlighting
+	codeTabWidth        cli.CodeTabWidth
+	footnoteOrder       cli.FootnoteOrder
 	CommandAction       func(c *RootCmd) error
 }
 
@@ -176,159 +176,9 @@ func NewRootWithOptions(name, version, commit, date string, opts RootOptions) (*
 	c.FlagSet.SetOutput(c.outputStderr())
 	c.FlagSet.Usage = c.Usage
 
-	c.Func("in", "flag: Input Markdown file ( if empty)", func(s string) error {
-		c.in = &s
-		return nil
-	})
-
-	c.Func("width", "flag: Output image width in pixels (0 for default)", func(s string) error {
-		parsed, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.width = &val
-		return nil
-	})
-
-	c.Func("margin", "flag: Margin in pixels (0 for default)", func(s string) error {
-		parsed, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.margin = &val
-		return nil
-	})
-
-	c.Func("pt", "flag: Base font size in points (paragraph) (0 for default)", func(s string) error {
-		parsed, err := strconv.ParseFloat(s, 64)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.pt = &val
-		return nil
-	})
-
-	c.Func("theme", "flag: Theme: light|dark", func(s string) error {
-		c.theme = &s
-		return nil
-	})
-
-	c.Func("theme-file", "flag: Path to CSS theme file", func(s string) error {
-		c.themeFile = &s
-		return nil
-	})
-
-	c.BoolFunc("transparent", "flag: Explicit transparent page background", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.transparent = &val
-		return nil
-	})
-
-	c.Func("font", "flag: Path to TTF for regular text (optional; default Go Regular)", func(s string) error {
-		c.fontRegular = &s
-		return nil
-	})
-
-	c.Func("fontbold", "flag: Path to TTF for bold text (optional; default Go Bold)", func(s string) error {
-		c.fontBold = &s
-		return nil
-	})
-
-	c.Func("fontmono", "flag: Path to TTF for mono/code (optional; default Go Mono)", func(s string) error {
-		c.fontMono = &s
-		return nil
-	})
-
-	c.Func("fontitalic", "flag: Path to TTF for italic text (optional; default Go Italic)", func(s string) error {
-		c.fontItalic = &s
-		return nil
-	})
-
-	c.Func("fontbolditalic", "flag: Path to TTF for bold italic text (optional; default Go Bold Italic)", func(s string) error {
-		c.fontBoldItalic = &s
-		return nil
-	})
-
-	c.Func("font-fallback", "flag: Comma separated paths to fallback TTF/OTF fonts", func(s string) error {
-		c.fontFallback = &s
-		return nil
-	})
-
-	c.BoolFunc("footnote-links", "flag: Add footnotes for link destinations", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.footnoteLinks = &val
-		return nil
-	})
-
-	c.BoolFunc("footnote-images", "flag: Add footnotes for image destinations", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.footnoteImages = &val
-		return nil
-	})
-
-	c.Func("max-height", "flag: Maximum output height in pixels (0 for default)", func(s string) error {
-		parsed, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.maxHeight = &val
-		return nil
-	})
-
-	c.BoolFunc("table-fit-width", "flag: Expand canvas width to fit tables", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.tableFitWidth = &val
-		return nil
-	})
-
-	c.BoolFunc("disable-highlighting", "flag: Disable syntax highlighting", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.disableHighlighting = &val
-		return nil
-	})
-
-	c.Func("code-tab-width", "flag: Tab width in code blocks", func(s string) error {
-		parsed, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		c.codeTabWidth = &val
-		return nil
-	})
-
-	c.Func("footnote-order", "flag: Ordering of authored vs link footnotes", func(s string) error {
-		c.footnoteOrder = &s
-		return nil
-	})
-
 	c.CommandAction = func(c *RootCmd) error {
 
-		err := cli.Md2view(c.in, c.width, c.margin, c.pt, c.theme, c.themeFile, c.transparent, c.fontRegular, c.fontBold, c.fontMono, c.fontItalic, c.fontBoldItalic, c.fontFallback, c.footnoteLinks, c.footnoteImages, c.maxHeight, c.tableFitWidth, c.disableHighlighting, c.codeTabWidth, c.footnoteOrder, c.args...)
+		err := cli.Md2view(c.options...)
 		if err != nil {
 			var exitCode *cmd.ErrExitCode
 			if errors.As(err, &exitCode) {
@@ -391,347 +241,145 @@ func NewRootWithOptions(name, version, commit, date string, opts RootOptions) (*
 }
 
 func (c *RootCmd) Execute(args []string) (err error) {
-	var remainingArgs []string
-	dashDashSeen := false
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" {
-			dashDashSeen = true
-			remainingArgs = append(remainingArgs, args[i+1:]...)
-			break
+	if plan := planMixed("md2view", args); plan != nil {
+		return c.dispatchMixed(plan)
+	}
+	return c.execute(args, nil)
+}
+
+func (c *RootCmd) execute(args []string, plan *mixedPlan) (err error) {
+	var cleanups []func() error
+	defer func() {
+		for i := len(cleanups) - 1; i >= 0; i-- {
+			if cerr := cleanups[i](); cerr != nil && err == nil {
+				err = cerr
+			}
 		}
-		if strings.HasPrefix(arg, "--") {
-			if arg == "--help" {
-				c.Usage()
-				return nil
+	}()
+	var remainingArgs []string
+	var seenFlags map[string]bool
+	_ = seenFlags
+	if plan != nil {
+		if plan.err != nil {
+			return plan.err
+		}
+		switch plan.special {
+		case "help", "usage":
+			c.Usage()
+			return nil
+		case "version":
+			fmt.Fprintf(c.outputStdout(), "Version: %s\nCommit: %s\nDate: %s\n", c.Version, c.Commit, c.Date)
+			return nil
+		}
+		remainingArgs = plan.positionals
+		seenFlags, err = plan.seenFlags()
+		if err != nil {
+			return err
+		}
+	} else {
+		dashDashSeen := false
+		for i := 0; i < len(args); i++ {
+			arg := args[i]
+			if arg == "--" {
+				dashDashSeen = true
+				remainingArgs = append(remainingArgs, args[i+1:]...)
+				break
 			}
-			name := arg[2:]
-			value := ""
-			hasValue := false
-			if strings.Contains(name, "=") {
-				parts := strings.SplitN(name, "=", 2)
-				name = parts[0]
-				value = parts[1]
-				hasValue = true
-			}
-			_ = value
-			_ = hasValue
-			switch name {
-
-			case "in":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.in = &s
-
-			case "width":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				v, err := strconv.Atoi(value)
-				if err != nil {
-					return c.usageError(cmd.UsageInvalidValue, name, err, "invalid integer value for flag %s: %s", name, value)
-				}
-				val := v
-				c.width = &val
-
-			case "margin":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				v, err := strconv.Atoi(value)
-				if err != nil {
-					return c.usageError(cmd.UsageInvalidValue, name, err, "invalid integer value for flag %s: %s", name, value)
-				}
-				val := v
-				c.margin = &val
-
-			case "pt":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				v, err := strconv.ParseFloat(value, 64)
-				if err != nil {
-					return c.usageError(cmd.UsageInvalidValue, name, err, "invalid float64 value for flag %s: %s", name, value)
-				}
-				val := v
-				c.pt = &val
-
-			case "theme":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.theme = &s
-
-			case "themeFile", "theme-file":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.themeFile = &s
-
-			case "transparent":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.transparent = &b
-				} else {
-					b := true
-					c.transparent = &b
-				}
-
-			case "fontRegular", "font":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.fontRegular = &s
-
-			case "fontBold", "fontbold":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.fontBold = &s
-
-			case "fontMono", "fontmono":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.fontMono = &s
-
-			case "fontItalic", "fontitalic":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.fontItalic = &s
-
-			case "fontBoldItalic", "fontbolditalic":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.fontBoldItalic = &s
-
-			case "fontFallback", "font-fallback":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.fontFallback = &s
-
-			case "footnoteLinks", "footnote-links":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.footnoteLinks = &b
-				} else {
-					b := true
-					c.footnoteLinks = &b
-				}
-
-			case "footnoteImages", "footnote-images":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.footnoteImages = &b
-				} else {
-					b := true
-					c.footnoteImages = &b
-				}
-
-			case "maxHeight", "max-height":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				v, err := strconv.Atoi(value)
-				if err != nil {
-					return c.usageError(cmd.UsageInvalidValue, name, err, "invalid integer value for flag %s: %s", name, value)
-				}
-				val := v
-				c.maxHeight = &val
-
-			case "tableFitWidth", "table-fit-width":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.tableFitWidth = &b
-				} else {
-					b := true
-					c.tableFitWidth = &b
-				}
-
-			case "disableHighlighting", "disable-highlighting":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.disableHighlighting = &b
-				} else {
-					b := true
-					c.disableHighlighting = &b
-				}
-
-			case "codeTabWidth", "code-tab-width":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				v, err := strconv.Atoi(value)
-				if err != nil {
-					return c.usageError(cmd.UsageInvalidValue, name, err, "invalid integer value for flag %s: %s", name, value)
-				}
-				val := v
-				c.codeTabWidth = &val
-
-			case "footnoteOrder", "footnote-order":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.footnoteOrder = &s
-			default:
-				return c.usageError(cmd.UsageUnknownFlag, name, nil, "unknown flag: --%s", name)
-			}
-		} else if strings.HasPrefix(arg, "-") && arg != "-" {
-			// Short flags
-			shorts := arg[1:]
-			for j := 0; j < len(shorts); j++ {
-				char := string(shorts[j])
-				if char == "h" {
+			if strings.HasPrefix(arg, "--") {
+				if arg == "--help" {
 					c.Usage()
 					return nil
 				}
-				found := false
+				name := arg[2:]
+				value := ""
+				hasValue := false
+				if strings.Contains(name, "=") {
+					parts := strings.SplitN(name, "=", 2)
+					name = parts[0]
+					value = parts[1]
+					hasValue = true
+				}
+				_ = value
+				_ = hasValue
+				switch name {
+				default:
+					return c.usageError(cmd.UsageUnknownFlag, name, nil, "unknown flag: --%s", name)
+				}
+			} else if strings.HasPrefix(arg, "-") && arg != "-" {
+				// Short flags
+				shorts := arg[1:]
+				for j := 0; j < len(shorts); j++ {
+					char := string(shorts[j])
+					if char == "h" {
+						c.Usage()
+						return nil
+					}
+					found := false
+					if !found {
+						return c.usageError(cmd.UsageUnknownFlag, char, nil, "unknown flag: -%s", char)
+					}
+				}
+			} else {
+				remainingArgs = append(remainingArgs, args[i:]...)
+				break
+			}
+		}
 
-				if !found {
-					return c.usageError(cmd.UsageUnknownFlag, char, nil, "unknown flag: -%s", char)
+		isHelpRequest := !dashDashSeen && len(remainingArgs) > 0 && (remainingArgs[0] == "help" || remainingArgs[0] == "usage" || remainingArgs[0] == "version")
+		if !isHelpRequest && !dashDashSeen {
+			for _, arg := range remainingArgs {
+				if arg == "--" {
+					break
+				}
+				if arg == "-h" || arg == "--help" {
+					isHelpRequest = true
+					break
 				}
 			}
-		} else {
-			remainingArgs = append(remainingArgs, args[i:]...)
-			break
 		}
-	}
 
-	isHelpRequest := !dashDashSeen && len(remainingArgs) > 0 && (remainingArgs[0] == "help" || remainingArgs[0] == "usage" || remainingArgs[0] == "version")
-	if !isHelpRequest && !dashDashSeen {
-		for _, arg := range remainingArgs {
-			if arg == "--" {
-				break
-			}
-			if arg == "-h" || arg == "--help" {
-				isHelpRequest = true
-				break
+		if !dashDashSeen && len(remainingArgs) > 0 {
+			if cmd, ok := c.Commands[remainingArgs[0]]; ok {
+				return cmd().Execute(remainingArgs[1:])
 			}
 		}
-	}
 
-	if !dashDashSeen && len(remainingArgs) > 0 {
-		if cmd, ok := c.Commands[remainingArgs[0]]; ok {
-			return cmd().Execute(remainingArgs[1:])
+		if isHelpRequest && len(remainingArgs) > 0 {
+			c.Usage()
+			return nil
 		}
 	}
-
-	if isHelpRequest && len(remainingArgs) > 0 {
-		c.Usage()
-		return nil
-	}
-	// Handle vararg args
-	{
-		varArgStart := 0
-		if varArgStart > len(remainingArgs) {
-			varArgStart = len(remainingArgs)
+	var commitMixed func() error
+	if plan != nil {
+		owners := map[string]mixedBinder{
+			"md2view": c,
 		}
-		varArgs := remainingArgs[varArgStart:]
-		c.args = varArgs
+		tail, foreign, commits, bindErr := plan.bind(owners, &cleanups)
+		if bindErr != nil {
+			return bindErr
+		}
+		commitMixed = func() error {
+			for _, owner := range owners {
+				owner.resetMixed()
+			}
+			_ = tail
+			_ = foreign
+			c.options = tail
+			for _, commit := range commits {
+				if err := commit(); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	if plan != nil {
+		if err := commitMixed(); err != nil {
+			return err
+		}
+	} else {
+	}
+	if plan == nil {
 	}
 	if c.CommandAction != nil {
 		if err := c.CommandAction(c); err != nil {
@@ -739,4 +387,502 @@ func (c *RootCmd) Execute(args []string) (err error) {
 		}
 	}
 	return nil
+}
+
+func (c *RootCmd) dispatchMixed(plan *mixedPlan) error {
+	if len(plan.route) != 0 {
+		next := plan.route[0]
+		plan.route = plan.route[1:]
+		return c.Commands[next]().(interface{ dispatchMixed(*mixedPlan) error }).dispatchMixed(plan)
+	}
+	return c.execute(nil, plan)
+}
+
+func (c *RootCmd) resetMixed() {
+	{
+		var zero cli.In
+		c.in = zero
+	}
+	{
+		var zero cli.Width
+		c.width = zero
+	}
+	{
+		var zero cli.Margin
+		c.margin = zero
+	}
+	{
+		var zero cli.Pt
+		c.pt = zero
+	}
+	{
+		var zero cli.Theme
+		c.theme = zero
+	}
+	{
+		var zero cli.ThemeFile
+		c.themeFile = zero
+	}
+	{
+		var zero cli.Transparent
+		c.transparent = zero
+	}
+	{
+		var zero cli.FontRegular
+		c.fontRegular = zero
+	}
+	{
+		var zero cli.FontBold
+		c.fontBold = zero
+	}
+	{
+		var zero cli.FontMono
+		c.fontMono = zero
+	}
+	{
+		var zero cli.FontItalic
+		c.fontItalic = zero
+	}
+	{
+		var zero cli.FontBoldItalic
+		c.fontBoldItalic = zero
+	}
+	{
+		var zero cli.FontFallback
+		c.fontFallback = zero
+	}
+	{
+		var zero cli.FootnoteLinks
+		c.footnoteLinks = zero
+	}
+	{
+		var zero cli.FootnoteImages
+		c.footnoteImages = zero
+	}
+	{
+		var zero cli.MaxHeight
+		c.maxHeight = zero
+	}
+	{
+		var zero cli.TableFitWidth
+		c.tableFitWidth = zero
+	}
+	{
+		var zero cli.DisableHighlighting
+		c.disableHighlighting = zero
+	}
+	{
+		var zero cli.CodeTabWidth
+		c.codeTabWidth = zero
+	}
+	{
+		var zero cli.FootnoteOrder
+		c.footnoteOrder = zero
+	}
+}
+
+func (c *RootCmd) bindMixed(event mixedEvent, invocationCleanups *[]func() error) (any, func() error, error) {
+	switch event.key.name {
+	case "in":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.In
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.In(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.in = value
+			return nil
+		}, nil
+	case "width":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Width
+		{
+			{
+				{
+					v, err := strconv.Atoi(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.Width(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.width = value
+			return nil
+		}, nil
+	case "margin":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Margin
+		{
+			{
+				{
+					v, err := strconv.Atoi(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.Margin(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.margin = value
+			return nil
+		}, nil
+	case "pt":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Pt
+		{
+			{
+				{
+					v, err := strconv.ParseFloat(event.flag.Value, 64)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.Pt(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.pt = value
+			return nil
+		}, nil
+	case "theme":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Theme
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.Theme(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.theme = value
+			return nil
+		}, nil
+	case "themeFile":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.ThemeFile
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.ThemeFile(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.themeFile = value
+			return nil
+		}, nil
+	case "transparent":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Transparent
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.Transparent(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.transparent = value
+			return nil
+		}, nil
+	case "fontRegular":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FontRegular
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FontRegular(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.fontRegular = value
+			return nil
+		}, nil
+	case "fontBold":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FontBold
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FontBold(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.fontBold = value
+			return nil
+		}, nil
+	case "fontMono":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FontMono
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FontMono(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.fontMono = value
+			return nil
+		}, nil
+	case "fontItalic":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FontItalic
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FontItalic(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.fontItalic = value
+			return nil
+		}, nil
+	case "fontBoldItalic":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FontBoldItalic
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FontBoldItalic(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.fontBoldItalic = value
+			return nil
+		}, nil
+	case "fontFallback":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FontFallback
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FontFallback(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.fontFallback = value
+			return nil
+		}, nil
+	case "footnoteLinks":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FootnoteLinks
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.FootnoteLinks(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.footnoteLinks = value
+			return nil
+		}, nil
+	case "footnoteImages":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FootnoteImages
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.FootnoteImages(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.footnoteImages = value
+			return nil
+		}, nil
+	case "maxHeight":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.MaxHeight
+		{
+			{
+				{
+					v, err := strconv.Atoi(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.MaxHeight(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.maxHeight = value
+			return nil
+		}, nil
+	case "tableFitWidth":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.TableFitWidth
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.TableFitWidth(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.tableFitWidth = value
+			return nil
+		}, nil
+	case "disableHighlighting":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.DisableHighlighting
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.DisableHighlighting(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.disableHighlighting = value
+			return nil
+		}, nil
+	case "codeTabWidth":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.CodeTabWidth
+		{
+			{
+				{
+					v, err := strconv.Atoi(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.CodeTabWidth(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.codeTabWidth = value
+			return nil
+		}, nil
+	case "footnoteOrder":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.FootnoteOrder
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.FootnoteOrder(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.footnoteOrder = value
+			return nil
+		}, nil
+	}
+	return nil, nil, fmt.Errorf("missing flag binding for %s", event.key.name)
 }

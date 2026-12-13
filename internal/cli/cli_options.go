@@ -11,45 +11,139 @@ import (
 // means that flag was absent; explicit false and zero values remain distinct.
 // This is the internal CLI adapter input, not the public md2png.RenderOptions.
 type CommandRenderArgs struct {
-	Strict *bool
-	Width *int
-	Margin *int
-	Pt *float64
-	Theme *string
-	ThemeFile *string
-	Transparent *bool
-	FontRegular *string
-	FontBold *string
-	FontMono *string
-	FontItalic *string
-	FontBoldItalic *string
-	FontFallback *string
-	FootnoteLinks *bool
-	FootnoteImages *bool
-	MaxHeight *int
-	TableFitWidth *bool
+	Strict              *bool
+	Width               *int
+	Margin              *int
+	Pt                  *float64
+	Theme               *string
+	ThemeFile           *string
+	Transparent         *bool
+	FontRegular         *string
+	FontBold            *string
+	FontMono            *string
+	FontItalic          *string
+	FontBoldItalic      *string
+	FontFallback        *string
+	FootnoteLinks       *bool
+	FootnoteImages      *bool
+	MaxHeight           *int
+	TableFitWidth       *bool
 	DisableHighlighting *bool
-	CodeTabWidth *int
-	FootnoteOrder *string
-	BaseDir string
+	CodeTabWidth        *int
+	FootnoteOrder       *string
+	BaseDir             string
 }
 
-// ConvertCommandArgsToRenderOptions translates optional command input to the
-// renderer's typed options. The type-switch currently recognizes one option
-// type, CommandRenderArgs, and is intentionally extensible for future typed
-// options or a go-subcommand-generated CommandRenderArgs.
-//
-// Zero arguments mean defaults. Repeating CommandRenderArgs replaces the
-// previous complete configuration (last value wins); unknown types, including
-// nil and typed-nil pointers, are rejected rather than silently ignored.
+// These defined scalar types distinguish flags with the same underlying type.
+// They are exported for the generated executables; this package is internal.
+type (
+	In                  string
+	Out                 string
+	Width               int
+	Margin              int
+	Pt                  float64
+	Theme               string
+	ThemeFile           string
+	Transparent         bool
+	FontRegular         string
+	FontBold            string
+	FontMono            string
+	FontItalic          string
+	FontBoldItalic      string
+	FontFallback        string
+	FootnoteLinks       bool
+	FootnoteImages      bool
+	MaxHeight           int
+	Format              string
+	Strict              bool
+	TableFitWidth       bool
+	DisableHighlighting bool
+	CodeTabWidth        int
+	FootnoteOrder       string
+	OutDir              string
+	Concurrency         int
+	ContinueOnError     bool
+	DryRun              bool
+)
+
+func (a *CommandRenderArgs) apply(option any) error {
+	switch v := option.(type) {
+	case CommandRenderArgs:
+		*a = v
+	case Width:
+		value := int(v)
+		a.Width = &value
+	case Margin:
+		value := int(v)
+		a.Margin = &value
+	case Pt:
+		value := float64(v)
+		a.Pt = &value
+	case Theme:
+		value := string(v)
+		a.Theme = &value
+	case ThemeFile:
+		value := string(v)
+		a.ThemeFile = &value
+	case Transparent:
+		value := bool(v)
+		a.Transparent = &value
+	case FontRegular:
+		value := string(v)
+		a.FontRegular = &value
+	case FontBold:
+		value := string(v)
+		a.FontBold = &value
+	case FontMono:
+		value := string(v)
+		a.FontMono = &value
+	case FontItalic:
+		value := string(v)
+		a.FontItalic = &value
+	case FontBoldItalic:
+		value := string(v)
+		a.FontBoldItalic = &value
+	case FontFallback:
+		value := string(v)
+		a.FontFallback = &value
+	case FootnoteLinks:
+		value := bool(v)
+		a.FootnoteLinks = &value
+	case FootnoteImages:
+		value := bool(v)
+		a.FootnoteImages = &value
+	case MaxHeight:
+		value := int(v)
+		a.MaxHeight = &value
+	case Strict:
+		value := bool(v)
+		a.Strict = &value
+	case TableFitWidth:
+		value := bool(v)
+		a.TableFitWidth = &value
+	case DisableHighlighting:
+		value := bool(v)
+		a.DisableHighlighting = &value
+	case CodeTabWidth:
+		value := int(v)
+		a.CodeTabWidth = &value
+	case FootnoteOrder:
+		value := string(v)
+		a.FootnoteOrder = &value
+	default:
+		return fmt.Errorf("unsupported command render option %T", option)
+	}
+	return nil
+}
+
+// ConvertCommandArgsToRenderOptions accepts complete configurations and typed flags.
+// A complete CommandRenderArgs replaces the prior configuration; individual flags
+// update only their own field, in order. Unknown types and nil are errors.
 func ConvertCommandArgsToRenderOptions(options ...any) (md2png.RenderOptions, error) {
 	var args CommandRenderArgs
 	for _, option := range options {
-		switch v := option.(type) {
-		case CommandRenderArgs:
-			args = v
-		default:
-			return md2png.RenderOptions{}, fmt.Errorf("unsupported command render option %T", option)
+		if err := args.apply(option); err != nil {
+			return md2png.RenderOptions{}, err
 		}
 	}
 	return convertCommandRenderArgs(args)

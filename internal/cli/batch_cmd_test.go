@@ -12,8 +12,7 @@ import (
 
 func TestBatch_EmptyInputs(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	err := RunBatch(&stdout, &stderr, nil, nil, nil, nil, nil,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	err := RunBatch(&stdout, &stderr)
 	if err == nil {
 		t.Fatal("expected error with empty inputs, got nil")
 	}
@@ -31,8 +30,7 @@ func TestBatch_UnsupportedFormat(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	badFormat := "bmp"
-	err := RunBatch(&stdout, &stderr, nil, nil, &badFormat, nil, nil,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, f)
+	err := RunBatch(&stdout, &stderr, Format(badFormat), f)
 	if err == nil {
 		t.Fatal("expected error with unsupported format, got nil")
 	}
@@ -61,8 +59,7 @@ func TestBatch_DryRun(t *testing.T) {
 	isDryRun := true
 	var stdout, stderr bytes.Buffer
 
-	err := RunBatch(&stdout, &stderr, &outDir, nil, nil, nil, &isDryRun,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, f1, subDir)
+	err := RunBatch(&stdout, &stderr, OutDir(outDir), DryRun(isDryRun), f1, subDir)
 	if err != nil {
 		t.Fatalf("unexpected dry-run error: %v", err)
 	}
@@ -104,8 +101,7 @@ func TestBatch_OutputCollision(t *testing.T) {
 	outDir := filepath.Join(tempDir, "output")
 	var stdout, stderr bytes.Buffer
 	// Passing two standalone files with the same basename into the same outDir causes collision
-	err := RunBatch(&stdout, &stderr, &outDir, nil, nil, nil, nil,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, fA, fB)
+	err := RunBatch(&stdout, &stderr, OutDir(outDir), fA, fB)
 	if err == nil {
 		t.Fatal("expected collision error, got nil")
 	}
@@ -140,8 +136,7 @@ func TestBatch_RenderDirectoryAndFiles(t *testing.T) {
 	concurrency := 2
 	var stdout, stderr bytes.Buffer
 
-	err := RunBatch(&stdout, &stderr, &outDir, &concurrency, nil, nil, nil,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, rootFile, docDir)
+	err := RunBatch(&stdout, &stderr, OutDir(outDir), Concurrency(concurrency), rootFile, docDir)
 	if err != nil {
 		t.Fatalf("batch render failed: %v\nstderr: %s", err, stderr.String())
 	}
@@ -188,8 +183,7 @@ func TestBatch_PartialFailureAndContinueOnError(t *testing.T) {
 	{
 		cont := false
 		var stdout, stderr bytes.Buffer
-		err := RunBatch(&stdout, &stderr, &outDir, nil, nil, &cont, nil,
-			nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &strict, nil, nil, nil, goodFile, badFile)
+		err := RunBatch(&stdout, &stderr, OutDir(outDir), ContinueOnError(cont), Strict(strict), goodFile, badFile)
 		if err == nil {
 			t.Fatal("expected error with strict failure, got nil")
 		}
@@ -202,8 +196,7 @@ func TestBatch_PartialFailureAndContinueOnError(t *testing.T) {
 	{
 		cont := true
 		var stdout, stderr bytes.Buffer
-		err := RunBatch(&stdout, &stderr, &outDir, nil, nil, &cont, nil,
-			nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &strict, nil, nil, nil, goodFile, badFile)
+		err := RunBatch(&stdout, &stderr, OutDir(outDir), ContinueOnError(cont), Strict(strict), goodFile, badFile)
 		if err == nil {
 			t.Fatal("expected error with strict failure, got nil")
 		}
@@ -247,8 +240,7 @@ func TestBatch_RelativeImageBaseDir(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	// Strict=true ensures that if relative image cannot be found from the file's dir, it fails
-	err = RunBatch(&stdout, &stderr, &outDir, nil, nil, nil, nil,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, &strict, nil, nil, nil, subDir)
+	err = RunBatch(&stdout, &stderr, OutDir(outDir), Strict(strict), subDir)
 	if err != nil {
 		t.Fatalf("batch render failed to resolve relative image: %v\nstderr: %s", err, stderr.String())
 	}

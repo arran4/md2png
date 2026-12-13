@@ -20,12 +20,12 @@ var _ Cmd = (*Batch)(nil)
 type Batch struct {
 	*RootCmd
 	Flags           *flag.FlagSet
-	outDir          *string
-	concurrency     *int
-	format          *string
-	continueOnError *bool
-	dryRun          *bool
-	inputs          []string
+	opts            []any
+	outDir          cli.OutDir
+	concurrency     cli.Concurrency
+	format          cli.Format
+	continueOnError cli.ContinueOnError
+	dryRun          cli.DryRun
 	SubCommands     map[string]func() Cmd
 	CommandAction   func(c *Batch) error
 }
@@ -56,205 +56,148 @@ func (c *Batch) UsageRecursive() {
 }
 
 func (c *Batch) Execute(args []string) (err error) {
-	var remainingArgs []string
-	dashDashSeen := false
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" {
-			dashDashSeen = true
-			remainingArgs = append(remainingArgs, args[i+1:]...)
-			break
+	if plan := planMixed("md2png batch", args); plan != nil {
+		return c.dispatchMixed(plan)
+	}
+	return c.execute(args, nil)
+}
+
+func (c *Batch) execute(args []string, plan *mixedPlan) (err error) {
+	var cleanups []func() error
+	defer func() {
+		for i := len(cleanups) - 1; i >= 0; i-- {
+			if cerr := cleanups[i](); cerr != nil && err == nil {
+				err = cerr
+			}
 		}
-		if strings.HasPrefix(arg, "--") {
-			if arg == "--help" {
-				c.Usage()
-				return nil
+	}()
+	var remainingArgs []string
+	var seenFlags map[string]bool
+	_ = seenFlags
+	if plan != nil {
+		if plan.err != nil {
+			return plan.err
+		}
+		switch plan.special {
+		case "help", "usage":
+			c.Usage()
+			return nil
+		case "version":
+			fmt.Fprintf(c.outputStdout(), "Version: %s\nCommit: %s\nDate: %s\n", c.Version, c.Commit, c.Date)
+			return nil
+		}
+		remainingArgs = plan.positionals
+		seenFlags, err = plan.seenFlags()
+		if err != nil {
+			return err
+		}
+	} else {
+		dashDashSeen := false
+		for i := 0; i < len(args); i++ {
+			arg := args[i]
+			if arg == "--" {
+				dashDashSeen = true
+				remainingArgs = append(remainingArgs, args[i+1:]...)
+				break
 			}
-			name := arg[2:]
-			value := ""
-			hasValue := false
-			if strings.Contains(name, "=") {
-				parts := strings.SplitN(name, "=", 2)
-				name = parts[0]
-				value = parts[1]
-				hasValue = true
-			}
-			_ = value
-			_ = hasValue
-			switch name {
-
-			case "outDir", "out-dir":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.outDir = &s
-
-			case "concurrency":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				v, err := strconv.Atoi(value)
-				if err != nil {
-					return c.usageError(cmd.UsageInvalidValue, name, err, "invalid integer value for flag %s: %s", name, value)
-				}
-				val := v
-				c.concurrency = &val
-
-			case "format":
-				if !hasValue {
-					if i+1 < len(args) {
-						value = args[i+1]
-						i++
-					} else {
-						return c.usageError(cmd.UsageMissingFlagValue, name, nil, "flag %s requires a value", name)
-					}
-				}
-				s := value
-				c.format = &s
-
-			case "continueOnError", "continue-on-error":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.continueOnError = &b
-				} else {
-					b := true
-					c.continueOnError = &b
-				}
-
-			case "dryRun", "dry-run":
-				if hasValue {
-					b, err := strconv.ParseBool(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, name, err, "invalid boolean value for flag %s: %s", name, value)
-					}
-					c.dryRun = &b
-				} else {
-					b := true
-					c.dryRun = &b
-				}
-			default:
-				return c.usageError(cmd.UsageUnknownFlag, name, nil, "unknown flag: --%s", name)
-			}
-		} else if strings.HasPrefix(arg, "-") && arg != "-" {
-			// Short flags
-			shorts := arg[1:]
-			for j := 0; j < len(shorts); j++ {
-				char := string(shorts[j])
-				if char == "h" {
+			if strings.HasPrefix(arg, "--") {
+				if arg == "--help" {
 					c.Usage()
 					return nil
 				}
-				found := false
-
-				if char == "o" {
-					found = true
-					// Value flag
-					value := ""
-					if j+1 < len(shorts) {
-						// Value is the rest of the short flag
-						value = shorts[j+1:]
-						if strings.HasPrefix(value, "=") {
-							value = value[1:]
-						}
-						j = len(shorts) // break inner loop
-					} else {
-						// Value is the next arg
-						if i+1 < len(args) {
-							value = args[i+1]
-							i++
-						} else {
-							return c.usageError(cmd.UsageMissingFlagValue, char, nil, "flag -%s requires a value", char)
-						}
-					}
-					s := value
-					c.outDir = &s
+				name := arg[2:]
+				value := ""
+				hasValue := false
+				if strings.Contains(name, "=") {
+					parts := strings.SplitN(name, "=", 2)
+					name = parts[0]
+					value = parts[1]
+					hasValue = true
 				}
-
-				if char == "c" {
-					found = true
-					// Value flag
-					value := ""
-					if j+1 < len(shorts) {
-						// Value is the rest of the short flag
-						value = shorts[j+1:]
-						if strings.HasPrefix(value, "=") {
-							value = value[1:]
-						}
-						j = len(shorts) // break inner loop
-					} else {
-						// Value is the next arg
-						if i+1 < len(args) {
-							value = args[i+1]
-							i++
-						} else {
-							return c.usageError(cmd.UsageMissingFlagValue, char, nil, "flag -%s requires a value", char)
-						}
-					}
-					v, err := strconv.Atoi(value)
-					if err != nil {
-						return c.usageError(cmd.UsageInvalidValue, char, err, "invalid integer value for flag -%s: %s", char, value)
-					}
-					val := v
-					c.concurrency = &val
+				_ = value
+				_ = hasValue
+				switch name {
+				default:
+					return c.usageError(cmd.UsageUnknownFlag, name, nil, "unknown flag: --%s", name)
 				}
-
-				if !found {
-					return c.usageError(cmd.UsageUnknownFlag, char, nil, "unknown flag: -%s", char)
+			} else if strings.HasPrefix(arg, "-") && arg != "-" {
+				// Short flags
+				shorts := arg[1:]
+				for j := 0; j < len(shorts); j++ {
+					char := string(shorts[j])
+					if char == "h" {
+						c.Usage()
+						return nil
+					}
+					found := false
+					if !found {
+						return c.usageError(cmd.UsageUnknownFlag, char, nil, "unknown flag: -%s", char)
+					}
 				}
-			}
-		} else {
-			remainingArgs = append(remainingArgs, args[i:]...)
-			break
-		}
-	}
-
-	isHelpRequest := !dashDashSeen && len(remainingArgs) > 0 && (remainingArgs[0] == "help" || remainingArgs[0] == "usage")
-	if !isHelpRequest && !dashDashSeen {
-		for _, arg := range remainingArgs {
-			if arg == "--" {
-				break
-			}
-			if arg == "-h" || arg == "--help" {
-				isHelpRequest = true
+			} else {
+				remainingArgs = append(remainingArgs, args[i:]...)
 				break
 			}
 		}
-	}
 
-	if !dashDashSeen && len(remainingArgs) > 0 {
-		if cmd, ok := c.SubCommands[remainingArgs[0]]; ok {
-			return cmd().Execute(remainingArgs[1:])
+		isHelpRequest := !dashDashSeen && len(remainingArgs) > 0 && (remainingArgs[0] == "help" || remainingArgs[0] == "usage")
+		if !isHelpRequest && !dashDashSeen {
+			for _, arg := range remainingArgs {
+				if arg == "--" {
+					break
+				}
+				if arg == "-h" || arg == "--help" {
+					isHelpRequest = true
+					break
+				}
+			}
+		}
+
+		if !dashDashSeen && len(remainingArgs) > 0 {
+			if cmd, ok := c.SubCommands[remainingArgs[0]]; ok {
+				return cmd().Execute(remainingArgs[1:])
+			}
+		}
+
+		if isHelpRequest && len(remainingArgs) > 0 {
+			c.Usage()
+			return nil
 		}
 	}
-
-	if isHelpRequest && len(remainingArgs) > 0 {
-		c.Usage()
-		return nil
-	}
-	// Handle vararg inputs
-	{
-		varArgStart := 0
-		if varArgStart > len(remainingArgs) {
-			varArgStart = len(remainingArgs)
+	var commitMixed func() error
+	if plan != nil {
+		owners := map[string]mixedBinder{
+			"md2png batch": c,
+			"md2png":       c.RootCmd,
 		}
-		varArgs := remainingArgs[varArgStart:]
-		c.inputs = varArgs
+		tail, foreign, commits, bindErr := plan.bind(owners, &cleanups)
+		if bindErr != nil {
+			return bindErr
+		}
+		commitMixed = func() error {
+			for _, owner := range owners {
+				owner.resetMixed()
+			}
+			_ = tail
+			_ = foreign
+			c.opts = tail
+			for _, commit := range commits {
+				if err := commit(); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
 	}
+	if plan != nil {
+		if err := commitMixed(); err != nil {
+			return err
+		}
+	} else {
+	}
+	if plan == nil {
 
+	}
 	if c.CommandAction != nil {
 		if err := c.CommandAction(c); err != nil {
 			return err
@@ -274,64 +217,11 @@ func (c *RootCmd) NewBatch() *Batch {
 		SubCommands: make(map[string]func() Cmd),
 	}
 	set.SetOutput(v.outputStderr())
-
-	set.Func("out-dir", "Output directory for rendered images", func(s string) error {
-		v.outDir = &s
-		return nil
-	})
-	set.Func("o", "Output directory for rendered images", func(s string) error {
-		v.outDir = &s
-		return nil
-	})
-
-	set.Func("concurrency", "Maximum number of concurrent renders", func(s string) error {
-		parsed, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		v.concurrency = &val
-		return nil
-	})
-	set.Func("c", "Maximum number of concurrent renders", func(s string) error {
-		parsed, err := strconv.Atoi(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		v.concurrency = &val
-		return nil
-	})
-
-	set.Func("format", "Output format: png, jpeg, or gif", func(s string) error {
-		v.format = &s
-		return nil
-	})
-
-	set.BoolFunc("continue-on-error", "Continue batch rendering even if individual files fail", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		v.continueOnError = &val
-		return nil
-	})
-
-	set.BoolFunc("dry-run", "List planned input and output mappings without rendering", func(s string) error {
-		parsed, err := strconv.ParseBool(s)
-		if err != nil {
-			return err
-		}
-		val := parsed
-		v.dryRun = &val
-		return nil
-	})
 	set.Usage = v.Usage
 
 	v.CommandAction = func(c *Batch) error {
 
-		err := cli.Batch(c.outDir, c.concurrency, c.format, c.continueOnError, c.dryRun, c.width, c.margin, c.pt, c.theme, c.fontRegular, c.fontBold, c.fontMono, c.fontItalic, c.fontBoldItalic, c.fontFallback, c.footnoteLinks, c.footnoteImages, c.maxHeight, c.strict, c.tableFitWidth, c.disableHighlighting, c.codeTabWidth, c.inputs...)
+		err := cli.Batch(c.opts...)
 		if err != nil {
 			var exitCode *cmd.ErrExitCode
 			if errors.As(err, &exitCode) {
@@ -380,4 +270,148 @@ func (c *RootCmd) NewBatch() *Batch {
 		}
 	}
 	return v
+}
+
+func (c *Batch) dispatchMixed(plan *mixedPlan) error {
+	if len(plan.route) != 0 {
+		next := plan.route[0]
+		plan.route = plan.route[1:]
+		return c.SubCommands[next]().(interface{ dispatchMixed(*mixedPlan) error }).dispatchMixed(plan)
+	}
+	return c.execute(nil, plan)
+}
+
+func (c *Batch) resetMixed() {
+	{
+		var zero cli.OutDir
+		c.outDir = zero
+	}
+	{
+		var zero cli.Concurrency
+		c.concurrency = zero
+	}
+	{
+		var zero cli.Format
+		c.format = zero
+	}
+	{
+		var zero cli.ContinueOnError
+		c.continueOnError = zero
+	}
+	{
+		var zero cli.DryRun
+		c.dryRun = zero
+	}
+}
+
+func (c *Batch) bindMixed(event mixedEvent, invocationCleanups *[]func() error) (any, func() error, error) {
+	switch event.key.name {
+	case "outDir":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.OutDir
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.OutDir(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.outDir = value
+			return nil
+		}, nil
+	case "concurrency":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Concurrency
+		{
+			{
+				{
+					v, err := strconv.Atoi(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.Concurrency(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.concurrency = value
+			return nil
+		}, nil
+	case "format":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.Format
+		{
+			{
+				{
+					v := event.flag.Value
+					value = cli.Format(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.format = value
+			return nil
+		}, nil
+	case "continueOnError":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.ContinueOnError
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.ContinueOnError(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.continueOnError = value
+			return nil
+		}, nil
+	case "dryRun":
+		if event.flag.Name == "" {
+			return nil, nil, nil
+		}
+		var value cli.DryRun
+		{
+			{
+				if !event.flag.Assigned {
+					event.flag.Value = "true"
+					if event.flag.IsPlus {
+						event.flag.Value = "false"
+					}
+				}
+				{
+					v, err := strconv.ParseBool(event.flag.Value)
+					if err != nil {
+						return nil, nil, err
+					}
+					value = cli.DryRun(v)
+				}
+			}
+		}
+		return value, func() error {
+			c.dryRun = value
+			return nil
+		}, nil
+	}
+	return nil, nil, fmt.Errorf("missing flag binding for %s", event.key.name)
 }

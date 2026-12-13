@@ -1,0 +1,55 @@
+Real executable scenarios. Each JSON member describes one invocation; $TMP is
+an isolated working directory containing doc.md and a literal --help file.
+
+-- multiple-and-repeated.json --
+{"args":["--out=-","--format=png","--width=500","--margin=12","--width=320","--margin=0","--pt=0","--footnote-links=true","--footnote-links=false","--transparent=true","--transparent=false"],"width":320,"opaque":true}
+-- omitted-defaults.json --
+{"args":["--out=-","--format=png"],"width":1024,"opaque":true}
+-- explicit-transparent.json --
+{"args":["--out=-","--format=png","--transparent","--theme=dark","--theme-file=","--footnote-order="],"width":1024,"transparent":true}
+-- svg-stdout.json --
+{"args":["--out=-","--format=svg","--width=320"],"contains":["<svg","width=\"320\"","Hello"]}
+-- batch-inherited.json --
+{"args":["--width=510","--margin=0","--footnote-links=false","batch","doc.md","--width=330","--format=png","-c","2","-o","rendered"],"file":"rendered/doc.png","width":330}
+-- batch-local-format.json --
+{"args":["batch","-o","rendered","doc.md","--format=jpeg"],"file":"rendered/doc.jpg","width":1024}
+-- batch-repeated-controls.json --
+{"args":["batch","--format=gif","--format=jpeg","--dry-run=false","--dry-run","-c","0","-o","unused","doc.md"],"contains":["doc.md -> unused/doc.jpg"]}
+-- inapplicable-root-format.json --
+{"args":["--format=jpeg","batch","--dry-run","doc.md"],"fail":true,"contains":["does not apply"]}
+-- inapplicable-root-output.json --
+{"args":["--out=ignored.png","batch","--dry-run","doc.md"],"fail":true,"contains":["does not apply"]}
+-- batch-terminator.json --
+{"args":["batch","--dry-run","--","--help"],"contains":["--help -> dist/--help.png"],"excludes":["Usage:"]}
+-- root-terminator.json --
+{"args":["--in=doc.md","--out=-","--format=svg","--","--help"],"fail":true,"contains":["unexpected positional"],"excludes":["Usage:"]}
+-- unknown.json --
+{"args":["--unknown"],"fail":true,"contains":["unknown flag"]}
+-- malformed-integer.json --
+{"args":["--width=oops"],"fail":true,"contains":["invalid syntax"]}
+-- missing-value.json --
+{"args":["--width"],"fail":true,"contains":["requires a value"]}
+-- malformed-bool.json --
+{"args":["--transparent=oops"],"fail":true,"contains":["invalid syntax"]}
+-- no-invented-alias.json --
+{"args":["--separated=font.ttf"],"fail":true,"contains":["unknown flag"]}
+-- root-help.json --
+{"args":["--help"],"contains":["Usage:","--theme-file","--footnote-order","--fontbolditalic"],"excludes":["--separated"]}
+-- batch-help.json --
+{"args":["batch","--help"],"contains":["Usage:","--width","--format","--out-dir","--concurrency"]}
+-- root-version.json --
+{"args":["version"],"contains":["Version:","Commit:","Date:"]}
+-- routing-committed.json --
+{"args":["batch","doc.md","batch","--dry-run"],"fail":true,"contains":["cannot access batch"]}
+-- viewer-positional.json --
+{"program":"md2view","args":["doc.md","--theme=dark","--theme=invalid"],"fail":true,"contains":["unknown theme: invalid"]}
+-- viewer-input-precedence.json --
+{"program":"md2view","args":["missing.md","--in=doc.md","--theme=invalid"],"fail":true,"contains":["unknown theme: invalid"]}
+-- viewer-help.json --
+{"program":"md2view","args":["--help"],"contains":["Usage:","--theme-file","--footnote-order","--fontbolditalic"],"excludes":["--separated"]}
+-- viewer-version.json --
+{"program":"md2view","args":["version"],"contains":["Version:","Commit:","Date:"]}
+-- viewer-unknown.json --
+{"program":"md2view","args":["doc.md","--separated=font.ttf"],"fail":true,"contains":["unknown flag"]}
+-- viewer-terminator.json --
+{"program":"md2view","args":["--theme=invalid","--","--help"],"fail":true,"contains":["unknown theme: invalid"],"excludes":["Usage:"]}

@@ -16,57 +16,31 @@ import (
 //
 // Flags:
 //
-//	outDir: --out-dir -o Output directory for rendered images (default: "dist")
-//	concurrency: --concurrency -c Maximum number of concurrent renders (default: 4)
-//	format: --format Output format: png, jpeg, or gif (default: "png")
-//	continueOnError: --continue-on-error Continue batch rendering even if individual files fail (default: false)
-//	dryRun: --dry-run List planned input and output mappings without rendering
-//	width: (from parent) Output image width in pixels (0 for default)
-//	margin: (from parent) Margin in pixels (0 for default)
-//	pt: (from parent) Base font size in points (paragraph) (0 for default)
-//	theme: (from parent) Theme: light|dark (default: "light")
-//	fontRegular: (from parent) Path to TTF for regular text (default font: Go Regular)
-//	fontBold: (from parent) Path to TTF for bold text (default font: Go Bold)
-//	fontMono: (from parent) Path to TTF for mono/code (default font: Go Mono)
-//	fontItalic: (from parent) Path to TTF for italic text (default font: Go Italic)
-//	fontBoldItalic: (from parent) Path to TTF for bold italic text (default font: Go Bold Italic)
-//	fontFallback: (from parent) Comma separated paths to fallback TTF/OTF fonts
-//	footnoteLinks: (from parent) Add footnotes for link destinations (default: true)
-//	footnoteImages: (from parent) Add footnotes for image destinations (default: false)
-//	maxHeight: (from parent) Maximum output height in pixels (0 for default)
-//	strict: (from parent) Enable strict rendering (fail on warnings)
-//	tableFitWidth: (from parent) Expand canvas width to fit tables
-//	disableHighlighting: (from parent) Disable syntax highlighting
-//	codeTabWidth: (from parent) Tab width in code blocks (default: 4)
-//	inputs: ... Input Markdown files and/or directories
-func Batch(
-	outDir *string,
-	concurrency *int,
-	format *string,
-	continueOnError *bool,
-	dryRun *bool,
-	width *int,
-	margin *int,
-	pt *float64,
-	theme *string,
-	fontRegular *string,
-	fontBold *string,
-	fontMono *string,
-	fontItalic *string,
-	fontBoldItalic *string,
-	fontFallback *string,
-	footnoteLinks *bool,
-	footnoteImages *bool,
-	maxHeight *int,
-	strict *bool,
-	tableFitWidth *bool,
-	disableHighlighting *bool,
-	codeTabWidth *int,
-	inputs ...string,
-) error {
-	return RunBatch(os.Stdout, os.Stderr, outDir, concurrency, format, continueOnError, dryRun,
-		width, margin, pt, theme, fontRegular, fontBold, fontMono, fontItalic, fontBoldItalic, fontFallback, footnoteLinks, footnoteImages,
-		maxHeight, strict, tableFitWidth, disableHighlighting, codeTabWidth, inputs...)
+//	outDir: (as: OutDir) --out-dir -o Output directory for rendered images (application default dist)
+//	concurrency: (as: Concurrency) --concurrency -c Maximum number of concurrent renders (application default 4)
+//	format: (as: Format) --format Output format: png, jpeg, or gif (application default png)
+//	continueOnError: (as: ContinueOnError) --continue-on-error Continue batch rendering even if individual files fail
+//	dryRun: (as: DryRun) --dry-run List planned input and output mappings without rendering
+//	width: (from parent; as: Width) Output image width in pixels (0 for default)
+//	margin: (from parent; as: Margin) Margin in pixels (0 for default)
+//	pt: (from parent; as: Pt) Base font size in points (paragraph) (0 for default)
+//	theme: (from parent; as: Theme) Theme: light|dark (application default light)
+//	fontRegular: (from parent; as: FontRegular) Path to TTF for regular text (optional font: Go Regular)
+//	fontBold: (from parent; as: FontBold) Path to TTF for bold text (optional font: Go Bold)
+//	fontMono: (from parent; as: FontMono) Path to TTF for mono/code (optional font: Go Mono)
+//	fontItalic: (from parent; as: FontItalic) Path to TTF for italic text (optional font: Go Italic)
+//	fontBoldItalic: (from parent; as: FontBoldItalic) Path to TTF for bold italic text (optional font: Go Bold Italic)
+//	fontFallback: (from parent; as: FontFallback) Comma separated paths to fallback TTF/OTF fonts
+//	footnoteLinks: (from parent; as: FootnoteLinks) Add footnotes for link destinations (application default true)
+//	footnoteImages: (from parent; as: FootnoteImages) Add footnotes for image destinations (application default false)
+//	maxHeight: (from parent; as: MaxHeight) Maximum output height in pixels (0 for default)
+//	strict: (from parent; as: Strict) Enable strict rendering (fail on warnings)
+//	tableFitWidth: (from parent; as: TableFitWidth) Expand canvas width to fit tables
+//	disableHighlighting: (from parent; as: DisableHighlighting) Disable syntax highlighting
+//	codeTabWidth: (from parent; as: CodeTabWidth) Tab width in code blocks (application default 4)
+//	opts: ... Input Markdown files and/or directories
+func Batch(opts ...any) error {
+	return RunBatch(os.Stdout, os.Stderr, opts...)
 }
 
 // BatchTask represents a single Markdown file render task.
@@ -77,33 +51,13 @@ type BatchTask struct {
 }
 
 // RunBatch executes the batch rendering with injected stdout and stderr writers.
-func RunBatch(
-	stdout io.Writer,
-	stderr io.Writer,
-	outDir *string,
-	concurrency *int,
-	format *string,
-	continueOnError *bool,
-	dryRun *bool,
-	width *int,
-	margin *int,
-	pt *float64,
-	theme *string,
-	fontRegular *string,
-	fontBold *string,
-	fontMono *string,
-	fontItalic *string,
-	fontBoldItalic *string,
-	fontFallback *string,
-	footnoteLinks *bool,
-	footnoteImages *bool,
-	maxHeight *int,
-	strict *bool,
-	tableFitWidth *bool,
-	disableHighlighting *bool,
-	codeTabWidth *int,
-	inputs ...string,
-) error {
+func RunBatch(stdout, stderr io.Writer, options ...any) error {
+	a, err := resolveCommandArgs(options...)
+	if err != nil {
+		return err
+	}
+	outDir, concurrency, format := a.outDir, a.concurrency, a.format
+	continueOnError, dryRun, inputs := a.continueOnError, a.dryRun, a.inputs
 	if len(inputs) == 0 {
 		return errors.New("md2png batch: at least one input file or directory is required")
 	}
@@ -151,25 +105,7 @@ func RunBatch(
 	}
 
 	// Validate render options once upfront before starting workers
-	if _, err := ConvertCommandArgsToRenderOptions(CommandRenderArgs{
-		Strict: strict,
-		Width: width,
-		Margin: margin,
-		Pt: pt,
-		Theme: theme,
-		FontRegular: fontRegular,
-		FontBold: fontBold,
-		FontMono: fontMono,
-		FontItalic: fontItalic,
-		FontBoldItalic: fontBoldItalic,
-		FontFallback: fontFallback,
-		FootnoteLinks: footnoteLinks,
-		FootnoteImages: footnoteImages,
-		MaxHeight: maxHeight,
-		TableFitWidth: tableFitWidth,
-		DisableHighlighting: disableHighlighting,
-		CodeTabWidth: codeTabWidth,
-	}); err != nil {
+	if _, err := convertCommandRenderArgs(a.CommandRenderArgs); err != nil {
 		return fmt.Errorf("md2png batch: option error: %w", err)
 	}
 
@@ -201,25 +137,7 @@ func RunBatch(
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			workerOpts, err := ConvertCommandArgsToRenderOptions(CommandRenderArgs{
-				Strict: strict,
-				Width: width,
-				Margin: margin,
-				Pt: pt,
-				Theme: theme,
-				FontRegular: fontRegular,
-				FontBold: fontBold,
-				FontMono: fontMono,
-				FontItalic: fontItalic,
-				FontBoldItalic: fontBoldItalic,
-				FontFallback: fontFallback,
-				FootnoteLinks: footnoteLinks,
-				FootnoteImages: footnoteImages,
-				MaxHeight: maxHeight,
-				TableFitWidth: tableFitWidth,
-				DisableHighlighting: disableHighlighting,
-				CodeTabWidth: codeTabWidth,
-			})
+			workerOpts, err := convertCommandRenderArgs(a.CommandRenderArgs)
 			if err != nil {
 				errMu.Lock()
 				taskErrors = append(taskErrors, fmt.Sprintf("options: %v", err))
