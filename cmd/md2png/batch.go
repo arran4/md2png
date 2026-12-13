@@ -36,9 +36,9 @@ type UsageDataBatch struct {
 }
 
 func (c *Batch) Usage() {
-	err := executeUsage(os.Stderr, "batch_usage.txt", UsageDataBatch{c, false})
+	err := executeUsage(c.outputStderr(), "batch_usage.txt", UsageDataBatch{c, false})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error generating usage: %s\n", err)
+		fmt.Fprintf(c.outputStderr(), "Error generating usage: %s\n", err)
 	}
 }
 
@@ -49,9 +49,9 @@ func (c *Batch) usageError(kind cmd.UsageErrorKind, flag string, cause error, fo
 func (c *Batch) commandPath() string { return "md2png batch" }
 
 func (c *Batch) UsageRecursive() {
-	err := executeUsage(os.Stderr, "batch_usage.txt", UsageDataBatch{c, true})
+	err := executeUsage(c.outputStderr(), "batch_usage.txt", UsageDataBatch{c, true})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error generating usage: %s\n", err)
+		fmt.Fprintf(c.outputStderr(), "Error generating usage: %s\n", err)
 	}
 }
 
@@ -222,10 +222,28 @@ func (c *Batch) Execute(args []string) (err error) {
 		}
 	}
 
+	isHelpRequest := !dashDashSeen && len(remainingArgs) > 0 && (remainingArgs[0] == "help" || remainingArgs[0] == "usage")
+	if !isHelpRequest && !dashDashSeen {
+		for _, arg := range remainingArgs {
+			if arg == "--" {
+				break
+			}
+			if arg == "-h" || arg == "--help" {
+				isHelpRequest = true
+				break
+			}
+		}
+	}
+
 	if !dashDashSeen && len(remainingArgs) > 0 {
 		if cmd, ok := c.SubCommands[remainingArgs[0]]; ok {
 			return cmd().Execute(remainingArgs[1:])
 		}
+	}
+
+	if isHelpRequest && len(remainingArgs) > 0 {
+		c.Usage()
+		return nil
 	}
 	// Handle vararg inputs
 	{
@@ -255,6 +273,7 @@ func (c *RootCmd) NewBatch() *Batch {
 		Flags:       set,
 		SubCommands: make(map[string]func() Cmd),
 	}
+	set.SetOutput(v.outputStderr())
 
 	set.Func("out-dir", "Output directory for rendered images", func(s string) error {
 		v.outDir = &s
@@ -323,7 +342,7 @@ func (c *RootCmd) NewBatch() *Batch {
 				return nil
 			}
 			if errors.Is(err, cmd.ErrHelp) {
-				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				fmt.Fprintf(c.outputStderr(), "Use '%s help' for more information.\n", os.Args[0])
 				return nil
 			}
 			if errors.Is(err, cmd.ErrUsage) {

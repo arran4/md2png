@@ -12,11 +12,11 @@ Subcommands:
 Flags:
     {{formatFlagRow 30 20 "--in *string" "(default: stdin)" "flag: Input Markdown file ( if empty)"}}
     {{formatFlagRow 30 20 "--out *string" "(default: out.png)" "flag: Output image file (.png, .jpg, or .gif)"}}
-    {{formatFlagRow 30 20 "--width *int" "(default: out.png)" "flag: Output image width in pixels (0 for default)"}}
+    {{formatFlagRow 30 20 "--width *int" "" "flag: Output image width in pixels (0 for default)"}}
     {{formatFlagRow 30 20 "--margin *int" "" "flag: Margin in pixels (0 for default)"}}
     {{formatFlagRow 30 20 "--pt *float64" "" "flag: Base font size in points (paragraph) (0 for default)"}}
     {{formatFlagRow 30 20 "--theme *string" "(default: light)" "flag: Theme: light|dark"}}
-    {{formatFlagRow 30 20 "--theme-file *string" "(default: light)" "flag: Path to CSS theme file"}}
+    {{formatFlagRow 30 20 "--theme-file *string" "" "flag: Path to CSS theme file"}}
     {{formatFlagRow 30 20 "--transparent *bool" "" "flag: Explicit transparent page background"}}
     {{formatFlagRow 30 20 "--font *string" "" "flag: Path to TTF for regular text (optional; default Go Regular)"}}
     {{formatFlagRow 30 20 "--fontbold *string" "" "flag: Path to TTF for bold text (optional; default Go Bold)"}}
@@ -26,10 +26,10 @@ Flags:
     {{formatFlagRow 30 20 "--font-fallback *string" "" "flag: Comma separated paths to fallback TTF/OTF fonts"}}
     {{formatFlagRow 30 20 "--footnote-links *bool" "(default: true)" "flag: Add footnotes for link destinations"}}
     {{formatFlagRow 30 20 "--footnote-images *bool" "(default: false)" "flag: Add footnotes for image destinations"}}
-    {{formatFlagRow 30 20 "--max-height *int" "(default: false)" "flag: Maximum output height in pixels (0 for default)"}}
+    {{formatFlagRow 30 20 "--max-height *int" "" "flag: Maximum output height in pixels (0 for default)"}}
     {{formatFlagRow 30 20 "--format *string" "" "flag: Output format: png, jpeg, or gif"}}
     {{formatFlagRow 30 20 "--strict *bool" "" "flag: Enable strict rendering (fail on warnings)"}}
     {{formatFlagRow 30 20 "--table-fit-width *bool" "" "flag: Expand canvas width to fit tables"}}
     {{formatFlagRow 30 20 "--disable-highlighting *bool" "" "flag: Disable syntax highlighting"}}
     {{formatFlagRow 30 20 "--code-tab-width *int" "(default: 4)" "flag: Tab width in code blocks"}}
-    {{formatFlagRow 30 20 "--footnote-order *string" "(default: 4)" "flag: Ordering of authored vs link footnotes"}}
+    {{formatFlagRow 30 20 "--footnote-order *string" "" "flag: Ordering of authored vs link footnotes"}}
